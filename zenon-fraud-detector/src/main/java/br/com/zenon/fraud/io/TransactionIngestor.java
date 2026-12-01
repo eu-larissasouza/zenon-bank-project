@@ -18,7 +18,7 @@ import java.util.List;
 public class TransactionIngestor {
 
     private static final int BUFFER_SIZE = 8192; // 8 KB
-    private static final int MAX_ROWS = 50000;
+    private static final int MAX_ROWS = 100_000;
     private static final byte NEW_LINE = (byte) '\n';
     private static final byte CARRIAGE_RETURN = (byte) '\r';
     

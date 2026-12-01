@@ -1,11 +1,14 @@
 package br.com.zenon;
 
-import br.com.zenon.fraud.FraudAnalyzer;
 import br.com.zenon.fraud.Transaction;
+import br.com.zenon.fraud.TransactionListRepository;
+import br.com.zenon.fraud.TransactionMapRepository;
+import br.com.zenon.fraud.TransactionRepository;
 import br.com.zenon.fraud.io.TransactionIngestor;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Optional;
 
 public class Main {
 
@@ -14,23 +17,39 @@ public class Main {
 
         TransactionIngestor ingestor = new TransactionIngestor();
         List<Transaction> transactions = ingestor.ingest(fileName);
+        System.out.println("Total de transações carregadas: " + transactions.size());
 
-        FraudAnalyzer analyzer = new FraudAnalyzer(transactions);
+        TransactionRepository listRepository = new TransactionListRepository(transactions);
+        TransactionRepository mapRepository = new TransactionMapRepository(transactions);
 
-        System.out.println("1. Total de Fraudes: " + analyzer.countFrauds());
+        // Testes básicos de busca
+        printSearchResult("C12345", listRepository.findByOriginName("C12345"));
+        printSearchResult("C1231006815", listRepository.findByOriginName("C1231006815"));
 
-        System.out.println("2. Top 3 Fraudes de Maior Valor:");
-        analyzer.top3FraudsByAmount()
-                .forEach(amount -> System.out.println(amount.toPlainString()));
+        // Pior caso: último cliente carregado na lista (ou C1868032458 caso esteja lá)
+        String worstCaseOrigin = transactions.isEmpty()
+                ? "C1868032458"
+                : transactions.get(transactions.size() - 1).origin().name();
 
-        System.out.println("3. Clientes Suspeitos:");
-        analyzer.top5SuspectCustomers()
-                .forEach(System.out::println);
+        long startList = System.nanoTime();
+        Optional<Transaction> foundInList = listRepository.findByOriginName(worstCaseOrigin);
+        long elapsedList = System.nanoTime() - startList;
 
-        System.out.println("4. Prejuizo Total: " + analyzer.totalLossCauseByFrauds().toPlainString());
+        long startMap = System.nanoTime();
+        Optional<Transaction> foundInMap = mapRepository.findByOriginName(worstCaseOrigin);
+        long elapsedMap = System.nanoTime() - startMap;
 
-        System.out.println("5. Fraudes por Tipo:");
-        analyzer.fraudsByType()
-                .forEach((type, count) -> System.out.println("- " + type + ": " + count));
+        System.out.println("\n--- Benchmark pior caso (" + worstCaseOrigin + ") ---");
+        System.out.println("ListRepository -> encontrado: " + foundInList.isPresent()
+                + " | " + elapsedList + " ns (" + (elapsedList / 1_000_000.0) + " ms)");
+        System.out.println("MapRepository  -> encontrado: " + foundInMap.isPresent()
+                + " | " + elapsedMap + " ns (" + (elapsedMap / 1_000_000.0) + " ms)");
+    }
+
+    private static void printSearchResult(String customerName, Optional<Transaction> result) {
+        result.ifPresentOrElse(
+                System.out::println,
+                () -> System.out.println("Transação não encontrada para o cliente " + customerName)
+        );
     }
 }
